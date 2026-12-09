@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+      - run: ruff format --check .
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check dist/*
+
+  test:
+    name: Test (NetBox ${{ matrix.netbox }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep in step with the compatibility table in README.md and max_version in __init__.py
+        netbox: ["v4.0.11", "v4.1.11", "v4.2.9", "v4.3.7", "v4.4.10", "v4.5.10", "v4.6.10", "v4.7.7"]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: netbox
+          POSTGRES_PASSWORD: netbox
+          POSTGRES_DB: netbox
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - name: Check out plugin
+        uses: actions/checkout@v4
+        with:
+          path: plugin
+
+      - name: Check out NetBox ${{ matrix.netbox }}
+        uses: actions/checkout@v4
+        with:
+          repository: netbox-community/netbox
+          ref: ${{ matrix.netbox }}
+          path: netbox
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install NetBox and the plugin
+        run: |
+          # Prebuilt psycopg wheels avoid compiling against libpq
+          sed -i 's/^psycopg\[c,pool\]/psycopg[binary,pool]/; s/^psycopg\[c\]/psycopg[binary]/' netbox/requirements.txt
+          pip install -r netbox/requirements.txt
+          pip install -e plugin
+
+      - name: Configure NetBox
+        run: |
+          cat > netbox/netbox/netbox/configuration.py <<'EOF'
+          ALLOWED_HOSTS = ['*']
+          DATABASE = {'NAME': 'netbox', 'USER': 'netbox', 'PASSWORD': 'netbox', 'HOST': 'localhost', 'PORT': 5432}
+          REDIS = {
+              'tasks': {'HOST': 'localhost', 'PORT': 6379, 'DATABASE': 0, 'SSL': False},
+              'caching': {'HOST': 'localhost', 'PORT': 6379, 'DATABASE': 1, 'SSL': False},
+          }
+          SECRET_KEY = 'ci-only-secret-key-ci-only-secret-key-ci-only-secret-key-0123456789'
+          PLUGINS = ['netbox_prefix_as_name']
+          EOF
+
+      - name: Run tests
+        working-directory: netbox/netbox
+        run: python manage.py test netbox_prefix_as_name -v 2
