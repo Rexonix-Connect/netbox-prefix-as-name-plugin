@@ -6,7 +6,7 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-09
 
 ### Added
 
@@ -16,3 +16,6 @@ All notable changes are listed here. The format follows
 - Safe fallback: if the NetBox template is not recognised, the table is left unchanged and
   a warning is logged.
 - Support for NetBox 4.0 – 4.7, tested in CI.
+
+[Unreleased]: https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin/releases/tag/v0.1.0

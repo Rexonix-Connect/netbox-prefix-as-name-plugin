@@ -30,24 +30,31 @@ Each NetBox minor release above is tested in CI (see
 
 ### 1. Install the package
 
-Into the same Python environment as NetBox (on a standard install,
+The plugin is installed from this GitHub repository, pinned to a release tag (see
+[Releases](https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin/releases)).
+Install it into the same Python environment as NetBox (on a standard install,
 `/opt/netbox/venv`):
 
 ```bash
 source /opt/netbox/venv/bin/activate
-pip install git+https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin.git
+pip install 'netbox-prefix-as-name @ git+https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin.git@v0.1.0'
 ```
 
-So that NetBox's `upgrade.sh` reinstalls the plugin on every upgrade, also add it to
-`local_requirements.txt`:
+The `netbox-prefix-as-name @` part names the package. Keep it: tools that read
+requirement files use it to know which package the line installs.
+
+So that NetBox's `upgrade.sh` reinstalls the plugin on every upgrade, also add the same
+requirement to `local_requirements.txt`:
 
 ```bash
-echo "git+https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin.git" >> /opt/netbox/local_requirements.txt
+echo 'netbox-prefix-as-name @ git+https://github.com/Rexonix-Connect/netbox-prefix-as-name-plugin.git@v0.1.0' >> /opt/netbox/local_requirements.txt
 ```
 
 For [netbox-docker](https://github.com/netbox-community/netbox-docker), add the same line to
 `plugin_requirements.txt` and rebuild the image, as described in the netbox-docker
 [plugin guide](https://github.com/netbox-community/netbox-docker/wiki/Using-Netbox-Plugins).
+
+To upgrade later, change `@v0.1.0` to the new tag in both places.
 
 ### 2. Enable the plugin
 
@@ -90,6 +97,18 @@ Useful if you already use Description for something else.
 1. Go to **Customization → Custom Fields → Add**.
 2. Object types: **IPAM > Prefix**. Name: `prefix_name`. Type: **Text**.
 3. Set `"custom_field": "prefix_name"` in `PLUGINS_CONFIG` and restart NetBox.
+
+If your plugin settings are kept in a JSON file rather than in `configuration.py`, write
+the same settings in JSON, nested under the plugin's name:
+
+```json
+"netbox_prefix_as_name": {
+  "custom_field": "prefix_name",
+  "show_prefix": true
+}
+```
+
+JSON spells the values `true`, `false` and `null`, not Python's `True`, `False` and `None`.
 
 When the custom field is set, Description is ignored. Prefixes with an empty custom field
 show their CIDR.
