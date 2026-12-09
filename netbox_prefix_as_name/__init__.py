@@ -12,6 +12,9 @@ logger = logging.getLogger(__name__)
 PREFIX_PLACEHOLDER = "{{ record.prefix }}"
 LABEL_TAG = "{% prefix_as_name_label record %}"
 LOAD_TAG = "{% load prefix_as_name %}"
+# NetBox's row copy button copies the element with this id. It is moved from the link to
+# the element that holds only the CIDR, so the button still copies a plain CIDR.
+COPY_TARGET_ID = ' id="prefix_{{ record.pk }}"'
 
 
 class PrefixAsNameConfig(PluginConfig):
@@ -63,7 +66,7 @@ def patch_prefix_table():
         return False
 
     PrefixTable.base_columns["prefix"] = columns.TemplateColumn(
-        template_code=LOAD_TAG + template_code.replace(PREFIX_PLACEHOLDER, LABEL_TAG),
+        template_code=LOAD_TAG + template_code.replace(COPY_TARGET_ID, "").replace(PREFIX_PLACEHOLDER, LABEL_TAG),
         verbose_name=original.verbose_name,
         order_by=("prefix",),
         export_raw=getattr(original, "export_raw", True),
